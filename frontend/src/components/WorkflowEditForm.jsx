@@ -2,21 +2,40 @@ import { useState } from 'react'
 import { updateItem } from '../api/workflows'
 
 function WorkflowEditForm({ item, onSaved, onCancel }) {
-  const [values, setValues] = useState({ title: item.title, description: item.description,
-  due_date: item.due_date || '', })
+  const [values, setValues] = useState({
+    title: item.title,
+    description: item.description,
+    due_date: item.due_date || '',
+  })
   const [titleError, setTitleError] = useState('')
+  const [dueDateError, setDueDateError] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
 
   const handleChange = (event) => {
     setValues({ ...values, [event.target.name]: event.target.value })
+
+    if (event.target.name === 'due_date') {
+      setDueDateError('')
+    }
   }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     setTitleError('')
+    setDueDateError('')
     setError('')
+
+    const dueDateInput = event.currentTarget.elements.due_date
+
+    if (dueDateInput.validity.badInput) {
+      setDueDateError('Enter a complete date.')
+      dueDateInput.focus()
+      return
+    }
+
     setSending(true)
+
     try {
       const updated = await updateItem(item.id, {
         ...values,
@@ -29,6 +48,7 @@ function WorkflowEditForm({ item, onSaved, onCancel }) {
       } else {
         setError('Could not save the changes. Please try again.')
       }
+    } finally {
       setSending(false)
     }
   }
@@ -70,7 +90,11 @@ function WorkflowEditForm({ item, onSaved, onCancel }) {
           type="date"
           value={values.due_date}
           onChange={handleChange}
+          aria-invalid={dueDateError ? 'true' : undefined}
         />
+        {dueDateError && (
+          <p className="error" role="alert">{dueDateError}</p>
+        )}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" disabled={sending}>

@@ -8,18 +8,34 @@ function WorkflowForm({ onCreated }) {
     due_date: '',
   })
   const [titleError, setTitleError] = useState('')
+  const [dueDateError, setDueDateError] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
 
   const handleChange = (event) => {
     setValues({ ...values, [event.target.name]: event.target.value })
+
+    if (event.target.name === 'due_date') {
+      setDueDateError('')
+    }
   }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     setTitleError('')
+    setDueDateError('')
     setError('')
+
+    const dueDateInput = event.currentTarget.elements.due_date
+
+    if (dueDateInput.validity.badInput) {
+      setDueDateError('Enter a complete date.')
+      dueDateInput.focus()
+      return
+    }
+
     setSending(true)
+
     try {
       const item = await createItem({
         ...values,
@@ -72,7 +88,11 @@ function WorkflowForm({ onCreated }) {
           type="date"
           value={values.due_date}
           onChange={handleChange}
+          aria-invalid={dueDateError ? 'true' : undefined}
         />
+        {dueDateError && (
+          <p className="error" role="alert">{dueDateError}</p>
+        )}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" disabled={sending}>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { STATUS_LABELS } from '../statuses'
 import StatusBadge from './StatusBadge'
 import WorkflowEditForm from './WorkflowEditForm'
+
 function isOverdue(item) {
   if (!item.due_date || item.status === 'completed') {
     return false
@@ -54,7 +55,12 @@ function WorkflowList({ items, onStatusChange, onItemSaved, onDelete }) {
                 Due date:{' '}
                 <time dateTime={item.due_date}>{item.due_date}</time>
                 {isOverdue(item) && (
-                  <span className="status-badge status-overdue"> ⚠ Overdue</span>
+                  <>
+                    {' '}
+                    <span className="status-badge status-overdue">
+                      <span aria-hidden="true">⚠</span> Overdue
+                    </span>
+                  </>
                 )}
               </p>
             )}
@@ -94,7 +100,11 @@ function WorkflowList({ items, onStatusChange, onItemSaved, onDelete }) {
                 >
                   Confirm
                 </button>{' '}
-                <button type="button" onClick={() => setConfirmingId(null)} disabled={deleting}>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingId(null)}
+                  disabled={deleting}
+                >
                   Cancel
                 </button>
               </span>

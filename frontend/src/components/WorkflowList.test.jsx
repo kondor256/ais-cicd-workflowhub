@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorkflowList from './WorkflowList'
 
 const items = [
@@ -43,6 +43,10 @@ function renderList(props = {}) {
   return handlers
 }
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('WorkflowList', () => {
   it('shows a message when there are no items', () => {
     renderList({ items: [] })
@@ -73,7 +77,7 @@ describe('WorkflowList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(onDelete).toHaveBeenCalledWith(2)
   })
-  
+
   it('shows an Overdue badge for an overdue item that is not completed', () => {
     renderList()
     const first = screen.getByText('Write the report').closest('li')
@@ -85,10 +89,44 @@ describe('WorkflowList', () => {
     const second = screen.getByText('Submit the evidence').closest('li')
     expect(second).not.toHaveTextContent('Overdue')
   })
-  
+
   it('does not show an Overdue badge for a completed item', () => {
     renderList()
     const completed = screen.getByText('Completed task').closest('li')
     expect(completed).not.toHaveTextContent('Overdue')
+  })
+
+  it('does not show an Overdue badge when the due date is today', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 1))
+
+    renderList({
+      items: [
+        {
+          ...items[0],
+          due_date: '2026-12-01',
+        },
+      ],
+    })
+
+    const item = screen.getByText('Write the report').closest('li')
+    expect(item).not.toHaveTextContent('Overdue')
+  })
+
+  it('shows an Overdue badge when the due date was yesterday', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 1))
+
+    renderList({
+      items: [
+        {
+          ...items[0],
+          due_date: '2026-11-30',
+        },
+      ],
+    })
+
+    const item = screen.getByText('Write the report').closest('li')
+    expect(item).toHaveTextContent('Overdue')
   })
 })
