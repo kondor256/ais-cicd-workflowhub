@@ -155,6 +155,30 @@ Endpoints are private by default (`IsAuthenticated`); only `health`, `register` 
 
 **Workflow items** have `id`, `title`, `description`, `status` (`pending`, `in_progress` or `completed`), `due_date`, `created_at` and `updated_at`. The `due_date` field is optional and can be `null` when no due date is set. When provided, it must use the `YYYY-MM-DD` format. Creating an item accepts JSON `{"title", "description", "due_date"}`; `title` is required and `description` and `due_date` are optional. A new item is always `pending`. Editing takes `PATCH` with any of `title`, `description`, `status` and `due_date`. For example, `{"due_date": "2026-12-10"}` sets a due date and `{"due_date": null}` clears it. Invalid dates return `400`. A successful update returns `200` with the updated item. Deleting takes `DELETE` and returns `204`. Each user sees only their own items.
 
+**Status filtering (WFH-16, #28):** The workflow list supports an optional `status` query parameter. Only items belonging to the authenticated user are returned.
+
+Supported values:
+
+- `?status=pending` — show pending items only.
+- `?status=in_progress` — show in-progress items only.
+- `?status=completed` — show completed items only.
+- `?status=all` — show items of every status.
+- No `status` parameter — show all statuses.
+
+For example:
+
+`GET /api/workflows/items/?status=in_progress&page=2`
+
+This returns the second page of the authenticated user's in-progress workflow items. Status filtering is applied before pagination, so the response `count` represents the total number of matching items.
+
+An invalid status value, including an empty value, returns HTTP `400` with a `status` validation error.
+
+**Frontend behaviour:** The Workflows page provides a "Filter by status" dropdown with All, Pending, In Progress and Completed options. Selecting a different status resets pagination to page 1. The "Load more" button preserves the selected filter when retrieving additional pages.
+
+When an item's status changes, it is removed from the displayed list if it no longer matches the selected filter.
+
+Status filtering and pagination are covered by backend tests, React component tests and Playwright workflow verification.
+
 **Pagination** (since WFH-21, #42): the list returns a page object instead of a plain array:
 
 ```json
