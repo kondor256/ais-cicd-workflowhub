@@ -8,7 +8,7 @@ Built for SOFT806 Continuous Integration and Continuous Deployment (Assignment 1
 
 ## Repository structure
 
-```
+```text
 workflowhub/
 ├── .github/        issue forms, pull request template, workflows/ (ci.yml, release.yml, deploy-azure.yml)
 ├── .circleci/      config.yml
@@ -86,7 +86,7 @@ Work is planned with GitHub Issues, Milestones (sprints) and a Projects board: *
 
 Examples:
 
-```
+```text
 feat(auth): add login endpoint #7
 ci: build both Docker images on push #5
 fix(cors): allow the frontend origin in Docker #15
@@ -108,10 +108,12 @@ Use the imperative mood ("add", not "added"), keep the first line under about 72
 ## Run locally
 
 ### Prerequisites
+
 - Python 3.12+
 - Node.js 22+ and npm (the frontend tests need Node 22; the app itself builds on Node 20.19+)
 
 ### Backend (Django REST Framework)
+
 ```bash
 cd backend
 python -m venv .venv
@@ -121,9 +123,11 @@ copy .env.example .env          # macOS/Linux: cp .env.example .env
 python manage.py migrate
 python manage.py runserver      # http://localhost:8000
 ```
+
 Check it: open http://localhost:8000/api/health/ to see the service status and Git commit SHA. The SHA will be "unknown" when running locally without GIT_SHA.
 
 Run the tests:
+
 ```bash
 python manage.py test
 ```
@@ -140,7 +144,7 @@ python manage.py test
 | GET | `/api/workflows/items/?page=<n>` | List the caller's workflow items, newest first, **20 per page** (needs a token, see "Pagination" below) |
 | POST | `/api/workflows/items/` | Create a workflow item (needs a token, see below) |
 | GET | `/api/workflows/items/<id>/` | One of the caller's items; `404` for anyone else's (needs a token) |
-| PATCH | `/api/workflows/items/<id>/` | Update an item's `title`, `description` or `status`; `400` for an invalid value (for example an empty title), `404` for anyone else's item (needs a token) |
+| PATCH | `/api/workflows/items/<id>/` | Update an item's `title`, `description`, `status` or `due_date`; `due_date` accepts a `YYYY-MM-DD` date or `null` to clear it; `400` for an invalid value, `404` for anyone else's item (needs a token) |
 | DELETE | `/api/workflows/items/<id>/` | Delete one of the caller's items; returns `204` with no body, `404` for anyone else's item (needs a token) |
 
 Endpoints are private by default (`IsAuthenticated`); only `health`, `register` and `login` are public.
@@ -149,7 +153,7 @@ Endpoints are private by default (`IsAuthenticated`); only `health`, `register` 
 
 **Login** takes JSON `{"username", "password"}` and returns `200` with `{"token": "..."}`. A wrong password or unknown user returns `400` with `{"detail": "Invalid username or password"}` and creates no token. Logging in again returns the same token.
 
-**Workflow items** have `id`, `title`, `description`, `status` (`pending`, `in_progress` or `completed`), `created_at` and `updated_at`. Creating takes JSON `{"title", "description"}`; `title` is required (max 200 characters) and a missing or blank one returns `400` with `{"title": ["Title is required"]}`. `description` is optional. The timestamps are read-only, and a new item is always `pending`, even if a `status` is sent. Editing takes `PATCH` with any of `title` and `description`, for example `{"title": "New title"}`: it returns `200` with the updated item and `updated_at` increases. An empty `title` returns `400` with `{"title": ["Title is required"]}` and nothing changes. Changing the status takes `PATCH` with JSON `{"status": "in_progress"}`: it returns `200` with the updated item and `updated_at` changes. A value that is not `pending`, `in_progress` or `completed` returns `400` with `{"status": [...]}` and the item stays unchanged. (`PUT` is also accepted by the endpoint and needs a `title`.) Deleting takes `DELETE` and returns `204`; the item is gone, so a later `GET` returns `404`. Trying to delete someone else's item returns `404` and the item is not touched. Each user sees only their own items.
+**Workflow items** have `id`, `title`, `description`, `status` (`pending`, `in_progress` or `completed`), `due_date`, `created_at` and `updated_at`. The `due_date` field is optional and can be `null` when no due date is set. When provided, it must use the `YYYY-MM-DD` format. Creating an item accepts JSON `{"title", "description", "due_date"}`; `title` is required and `description` and `due_date` are optional. A new item is always `pending`. Editing takes `PATCH` with any of `title`, `description`, `status` and `due_date`. For example, `{"due_date": "2026-12-10"}` sets a due date and `{"due_date": null}` clears it. Invalid dates return `400`. A successful update returns `200` with the updated item. Deleting takes `DELETE` and returns `204`. Each user sees only their own items.
 
 **Status filtering (WFH-16, #28):** The workflow list supports an optional `status` query parameter. Only items belonging to the authenticated user are returned.
 
@@ -176,21 +180,27 @@ When an item's status changes, it is removed from the displayed list if it no lo
 Status filtering and pagination are covered by backend tests, React component tests and Playwright workflow verification.
 
 **Pagination** (since WFH-21, #42): the list returns a page object instead of a plain array:
+
 ```json
 {"count": 25, "next": "http://…/api/workflows/items/?page=2", "previous": null, "results": [ /* up to 20 items */ ]}
 ```
+
 `count` is the total number of the caller's items, `results` holds at most 20 items, and `next` / `previous` are `null` on the last / first page. Without `?page` the first page is returned. A page beyond the last one or a non-numeric page returns `404`. Items are ordered by `created_at`, newest first, then by `id`, so pages never overlap. The frontend sends `?page=N` itself and uses `next` only to know whether more pages exist, because behind an HTTPS proxy (Azure, Render) the absolute `next` URL may start with `http://`. **Any client that expected a plain array must read `results`.**
 
 **Authenticated requests** send the header `Authorization: Token <token>`. A missing or invalid token returns `401`. **Logout** deletes the token (`204`), so it stops working at once.
 
 ### Frontend (React + Vite)
+
 In a second terminal:
+
 ```bash
 cd frontend
 npm install
 npm run dev                     # http://localhost:5173
 ```
+
 Open http://localhost:5173. The page should show **API: online**.
+
 If you stop the backend and reload, it shows **API: unreachable**.
 
 Pages (React Router):
@@ -200,30 +210,35 @@ Pages (React Router):
 | `/` | Home, with the API status |
 | `/register` | Registration form (calls `POST /api/auth/register/`, then goes to `/login`) |
 | `/login` | Login form (calls `POST /api/auth/login/`, then goes to `/workflows`) |
-| `/workflows` | Protected page: greets the user from `GET /api/auth/me/`, has a "New item" form (title, description) and lists the user's items newest first, with an empty-state message. Each item shows a status badge (colour, symbol and text) and a Status dropdown (Pending / In Progress / Completed) that saves with `PATCH`; the list updates at once and goes back to the old status with an error message if the call fails. Each item also has an **Edit** button that opens an inline form pre-filled with the title and description. **Save** sends `PATCH`, shows validation errors from the API (for example "Title is required") and updates the item and its "Updated" time; **Cancel** closes the form without a request. Each item also has a **Delete** button that shows an in-page confirmation ("Delete this item? Confirm / Cancel"): **Confirm** sends `DELETE` and removes the item from the list, **Cancel** keeps it (an error message appears if the call fails). The list loads 20 items at a time and shows "Showing X of Y items"; a **Load more** button fetches the next page and appends it (shown only while more pages exist; an error message appears if it fails). Redirects to `/login` without a token |
+| `/workflows` | Protected page: greets the user from `GET /api/auth/me/`, has a "New item" form with title, description and an optional due date, and lists the user's items newest first, with an empty-state message. Each item shows a status badge and an optional due date. An **Overdue** badge appears only when the due date is before today and the item is not Completed. Items without a due date behave as before. The Status dropdown (Pending / In Progress / Completed) saves with `PATCH`; the list updates at once and goes back to the old status with an error message if the call fails. Each item also has an **Edit** button that opens an inline form pre-filled with the title, description and due date. **Save** sends `PATCH`, including the due date or `null` to clear it, shows validation errors from the API and updates the item and its "Updated" time; **Cancel** closes the form without a request. Each item also has a **Delete** button that shows an in-page confirmation ("Delete this item? Confirm / Cancel"): **Confirm** sends `DELETE` and removes the item from the list, **Cancel** keeps it. The list loads 20 items at a time and shows "Showing X of Y items"; a **Load more** button fetches the next page and appends it. Redirects to `/login` without a token. |
 
 The header shows Login and Register links for anonymous users and a **Log out** button when logged in. The token is kept in `localStorage` (key `workflowhub.token`) and sent with every API request. A `401` response clears it.
 
 Check the code with `npm run lint` and `npm run build`.
 
 Run the tests:
+
 ```bash
 npm test                        # runs once, as in CI
 npm run test:watch              # re-runs the tests when a file changes
 ```
+
 The tests use Vitest and React Testing Library in jsdom (a browser-like environment), so no browser and no backend are needed. They sit next to the code as `*.test.jsx` files and cover the status badge, the workflow list (status change, delete with confirmation), the protected route redirect, the login page (success, wrong password, server error) and the workflows page pagination (first page and count, Load more, last page, no duplicates, failed Load more). The login and workflows page tests replace `fetch` with a stub, so the real API client and `AuthProvider` run without a server.
 
 ## Run with Docker
 
 ### Prerequisites
+
 - Docker Desktop (Docker Engine with Compose v2)
 
 ### Whole stack (backend + frontend + PostgreSQL)
+
 ```bash
 copy .env.example .env          # macOS/Linux: cp .env.example .env
 # edit .env: set DJANGO_SECRET_KEY and POSTGRES_PASSWORD
 docker compose up --build
 ```
+
 - Frontend: http://localhost:8080
 - Backend health check: http://localhost:8000/api/health/ (returns the service status and Git commit SHA; the SHA is "unknown" when running locally without GIT_SHA)
 
@@ -234,10 +249,12 @@ The frontend (port 8080) calls the backend (port 8000) directly, which is a diff
 The root `.env` is only for Compose. `backend/.env` is only for running the backend without Docker. Neither is copied into an image.
 
 ### Build the images separately
+
 ```bash
 docker build -t workflowhub-backend ./backend
 docker build --build-arg VITE_API_URL=http://localhost:8000 -t workflowhub-frontend ./frontend
 ```
+
 `VITE_API_URL` is baked into the frontend bundle at build time, so changing it needs a rebuild.
 
 ## Continuous integration (GitHub Actions)
@@ -383,11 +400,13 @@ The `publish-render-images` job runs only on the `main` branch. The `deploy-rend
 The following CircleCI contexts are required:
 
 **`ghcr-push`**
+
 - `GHCR_USER`: GitHub Container Registry username.
 - `GHCR_TOKEN`: GitHub Container Registry access token.
 - `VITE_API_URL`: Backend API URL used when building the frontend image.
 
 **`render-deploy`**
+
 - `RENDER_BACKEND_DEPLOY_HOOK`: Render backend deployment hook.
 - `RENDER_FRONTEND_DEPLOY_HOOK`: Render frontend deployment hook.
 
@@ -434,11 +453,8 @@ Do not delete previous working images, as they may be needed for rollback.
 To use the CircleCI deployment workflow:
 
 1. Set up the GitHub repository as a CircleCI project.
-
 2. Create the `ghcr-push` context and add `GHCR_USER`, `GHCR_TOKEN` and `VITE_API_URL`.
-
 3. Create the `render-deploy` context and add `RENDER_BACKEND_DEPLOY_HOOK` and `RENDER_FRONTEND_DEPLOY_HOOK`.
-
 4. Push a branch. The pipeline appears in CircleCI, and its status is shown on the commit or PR in GitHub.
 
 The `publish-render-images` job uses the `ghcr-push` context. The `deploy-render` job uses the `render-deploy` context.
